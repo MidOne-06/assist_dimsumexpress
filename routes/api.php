@@ -16,11 +16,14 @@ Route::prefix('mobile/v1')->middleware('throttle:20,1')->group(function (): void
 
     Route::middleware(['auth:sanctum', 'mobile.access'])->group(function (): void {
         Route::get('/sesion', [MobileSessionController::class, 'show']);
+        Route::patch('/sesion/password', [MobileSessionController::class, 'updatePassword']);
+        Route::post('/sesion/avatar', [MobileSessionController::class, 'updateAvatar']);
         Route::delete('/sesion', [MobileSessionController::class, 'destroy']);
 
         Route::post('/marcaciones/validar-qr', [MobileMarcacionController::class, 'validarQr']);
         Route::post('/marcaciones', [MobileMarcacionController::class, 'store']);
         Route::get('/marcaciones/hoy', [MobileMarcacionController::class, 'hoy']);
+        Route::get('/marcaciones', [MobileMarcacionController::class, 'rango']);
 
         Route::post('/visitas/validar-qr', [MobileVisitaSupervisorController::class, 'validarQr']);
         Route::post('/visitas', [MobileVisitaSupervisorController::class, 'store']);

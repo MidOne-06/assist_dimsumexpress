@@ -47,6 +47,13 @@ class MobileMarcacionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        // Backward-compatible report transport for deployments that still
+        // expose /marcaciones without the GET route. A report request is
+        // unambiguously identified by its date range and never contains QR
+        // marking fields.
+        if ($request->filled('desde') || $request->filled('hasta')) {
+            return $this->rango($request);
+        }
         $colaborador = $this->colaborador($request);
         $data = $request->validate([
             'token' => ['required', 'string'],
@@ -92,6 +99,28 @@ class MobileMarcacionController extends Controller
             'fecha' => $hoy->toDateString(),
             'marcaciones' => $marcaciones,
         ]);
+    }
+
+    public function rango(Request $request): JsonResponse
+    {
+        $colaborador = $this->colaborador($request);
+        $data = $request->validate([
+            'desde' => ['required', 'date_format:Y-m-d'],
+            'hasta' => ['required', 'date_format:Y-m-d', 'after_or_equal:desde'],
+        ]);
+
+        $marcaciones = Marcacion::query()
+            ->where('colaborador_id', $colaborador->id)
+            ->whereBetween('fecha_hora', [$data['desde'].' 00:00:00', $data['hasta'].' 23:59:59'])
+            ->orderBy('fecha_hora')->orderBy('id')->get()
+            ->map(fn (Marcacion $marcacion): array => [
+                'tipo' => $marcacion->tipo,
+                'etiqueta' => $this->etiqueta($marcacion),
+                'fecha' => $marcacion->fecha_hora->toDateString(),
+                'hora' => $marcacion->fecha_hora->format('H:i:s'),
+            ]);
+
+        return response()->json(['desde' => $data['desde'], 'hasta' => $data['hasta'], 'marcaciones' => $marcaciones]);
     }
 
     private function colaborador(Request $request): \App\Models\Colaborador
