@@ -54,16 +54,6 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadToday();
-    _loadAvatar();
-  }
-
-  Future<void> _loadAvatar() async {
-    try {
-      final bytes = await widget.client.fetchAvatar();
-      if (mounted && bytes != null) setState(() => _avatarBytes = bytes);
-    } catch (_) {
-      // A missing photo must not block the rest of the profile.
-    }
   }
 
   Future<void> _loadToday() async {
