@@ -53,7 +53,16 @@ class _LoginPageState extends State<LoginPage> {
       final session = await widget.client.loginWithPin(pin: _quickPin, device: widget.deviceId);
       widget.onLoggedIn(session);
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo iniciar sesión con este PIN. Ingresa con correo y contraseña.')));
+      if (mounted) {
+        setState(() {
+          _quickPin = '';
+          _quickPinError = true;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo iniciar sesión con este PIN. Ingresa con correo y contraseña.')));
+        Future<void>.delayed(const Duration(milliseconds: 1200), () {
+          if (mounted) setState(() => _quickPinError = false);
+        });
+      }
     }
   }
 
