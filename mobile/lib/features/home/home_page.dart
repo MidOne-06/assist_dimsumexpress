@@ -792,7 +792,7 @@ class _HomePageState extends State<HomePage> {
                   RichText(
                     text: TextSpan(
                       style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.w400),
+                          ?.copyWith(fontWeight: FontWeight.w400, fontSize: 34),
                       children: [
                         const TextSpan(text: 'Hola, '),
                         TextSpan(
@@ -802,7 +802,7 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
                       const BrandGlyph(

@@ -67,6 +67,14 @@ class _DimSumAttendanceAppState extends State<DimSumAttendanceApp> {
         }
       }
     }
+    // A configured quick PIN is the re-entry gate after a full app restart.
+    // Preserve the refreshed session as the quick-access profile, but never
+    // expose the authenticated shell before the PIN is entered again.
+    if (session != null && await _store.hasQuickPin()) {
+      await _store.savePinSession(session);
+      session = null;
+      _client.authenticate(null);
+    }
     if (mounted) {
       setState(() {
         _session = session;
