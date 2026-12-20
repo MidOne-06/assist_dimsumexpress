@@ -19,11 +19,13 @@ class HomePage extends StatefulWidget {
     required this.client,
     required this.session,
     required this.onLogout,
+    required this.onConfigurePin,
   });
 
   final MobileApiClient client;
   final MobileSession session;
   final Future<void> Function() onLogout;
+  final Future<void> Function() onConfigurePin;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -481,7 +483,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final range = _periodRange();
       final data = await widget.client.getAttendanceRange(range);
-      final rawDays = data['jornadas'];
+      final rawDays = data['jornadas'] ?? _groupHistoryByDate(data['marcaciones']);
       final days = rawDays is List
           ? rawDays
                 .whereType<Map>()
@@ -496,6 +498,19 @@ class _HomePageState extends State<HomePage> {
     } finally {
       if (mounted) setState(() => _historyLoading = false);
     }
+  }
+
+  List<Map<String, dynamic>> _groupHistoryByDate(Object? raw) {
+    if (raw is! List) return const [];
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final item in raw.whereType<Map>()) {
+      final date = item['fecha']?.toString();
+      if (date == null || date.isEmpty) continue;
+      grouped.putIfAbsent(date, () => []).add(item.cast<String, dynamic>());
+    }
+    return grouped.entries
+        .map((entry) => {'fecha': entry.key, 'marcaciones': entry.value})
+        .toList();
   }
 
   void _moveHistoryPeriod(int direction) {
@@ -714,7 +729,11 @@ class _HomePageState extends State<HomePage> {
     body: Stack(
       children: [
         AtmosphericBackground(
-          child: Center(
+          // Keep every tab anchored below the status bar. Centering the
+          // intrinsic page made short journeys float in the middle on tall
+          // phones, leaving a large empty area above the greeting.
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 390),
               child: SafeArea(
@@ -915,7 +934,14 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 12),
         Row(
           children: [
-            const Spacer(),
+            Expanded(
+              child: Text(
+                'Mi perfil',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
             PopupMenuButton<String>(
               tooltip: 'Funciones del perfil',
               icon: BrandGlyph(
@@ -926,6 +952,7 @@ class _HomePageState extends State<HomePage> {
               onSelected: (value) {
                 if (value == 'foto') _changeAvatar();
                 if (value == 'password') _changePassword();
+                if (value == 'pin') widget.onConfigurePin();
                 if (value == 'logout') widget.onLogout();
               },
               itemBuilder: (context) => const [
@@ -934,6 +961,7 @@ class _HomePageState extends State<HomePage> {
                   value: 'password',
                   child: Text('Cambiar contraseña'),
                 ),
+                PopupMenuItem(value: 'pin', child: Text('Configurar PIN')),
                 PopupMenuItem(value: 'logout', child: Text('Cerrar sesión')),
               ],
             ),
@@ -1084,6 +1112,10 @@ class _PageScroll extends StatelessWidget {
     color: _HomePageState._primary,
     backgroundColor: _HomePageState._surface,
     child: SingleChildScrollView(
+      // Keep an independent scroll position per tab. Without this key,
+      // switching from a long history list to Profile reuses the previous
+      // offset and hides the profile heading on large devices.
+      key: key,
       physics: const AlwaysScrollableScrollPhysics(),
       // The dock is painted above the scroll view. Keep enough scrollable
       // breathing room so the final journey card can be brought completely

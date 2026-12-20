@@ -4,12 +4,14 @@ class MobileSession {
     required this.name,
     required this.canMark,
     required this.canVisit,
+    this.avatarUrl,
   });
 
   final String token;
   final String name;
   final bool canMark;
   final bool canVisit;
+  final String? avatarUrl;
 
   factory MobileSession.fromLogin(Map<String, dynamic> json) {
     final user = json['usuario'] as Map<String, dynamic>;
@@ -20,6 +22,7 @@ class MobileSession {
       name: user['nombre'] as String,
       canMark: accesses['marcacion'] == true,
       canVisit: accesses['visitas'] == true,
+      avatarUrl: user['avatar_url'] as String?,
     );
   }
 }

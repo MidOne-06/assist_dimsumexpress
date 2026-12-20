@@ -7,11 +7,52 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class MobileSessionController extends Controller
 {
     private const TOKEN_DAYS = 30;
+
+    public function configurePin(Request $request): JsonResponse
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+        $data = $request->validate([
+            'pin' => ['required', 'digits:6'],
+            'dispositivo' => ['required', 'string', 'max:80'],
+        ]);
+        $usuario->forceFill([
+            'mobile_pin_hash' => Hash::make((string) $data['pin']),
+            'mobile_pin_device' => trim((string) $data['dispositivo']),
+            'mobile_pin_failed_attempts' => 0,
+            'mobile_pin_locked_until' => null,
+        ])->save();
+        return response()->json(['mensaje' => 'PIN configurado correctamente.']);
+    }
+
+    public function pinLogin(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'pin' => ['required', 'digits:6'],
+            'dispositivo' => ['required', 'string', 'max:80'],
+        ]);
+        $usuario = User::query()->where('mobile_pin_device', trim((string) $data['dispositivo']))->first();
+        if (! $usuario || ! $usuario->mobile_pin_hash || ($usuario->mobile_pin_locked_until && now()->lessThan($usuario->mobile_pin_locked_until))) {
+            throw ValidationException::withMessages(['pin' => 'PIN no disponible.']);
+        }
+        if (! Hash::check((string) $data['pin'], $usuario->mobile_pin_hash)) {
+            $intentos = (int) $usuario->mobile_pin_failed_attempts + 1;
+            $usuario->forceFill(['mobile_pin_failed_attempts' => $intentos, 'mobile_pin_locked_until' => $intentos >= 5 ? now()->addMinutes(15) : null])->save();
+            throw ValidationException::withMessages(['pin' => 'PIN incorrecto.']);
+        }
+        $usuario->forceFill(['mobile_pin_failed_attempts' => 0, 'mobile_pin_locked_until' => null])->save();
+        $usuario->load('colaborador');
+        $accesos = $this->accesos($usuario);
+        $token = $usuario->createToken('mobile:'.trim((string) $data['dispositivo']), ['mobile:access'], now()->addDays(self::TOKEN_DAYS));
+        return response()->json(['token' => $token->plainTextToken, 'usuario' => $this->perfil($usuario, $accesos)], 201);
+    }
+
 
     public function store(Request $request): JsonResponse
     {
@@ -83,6 +124,43 @@ class MobileSessionController extends Controller
         return response()->json([], 204);
     }
 
+    public function updatePassword(Request $request): JsonResponse
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+        $data = $request->validate([
+            'actual' => ['required', 'string'],
+            'nueva' => ['required', 'string', 'min:7', 'confirmed'],
+        ]);
+
+        if (! Hash::check((string) $data['actual'], (string) $usuario->password)) {
+            throw ValidationException::withMessages(['actual' => 'La contraseña actual no coincide.']);
+        }
+
+        $usuario->restablecerContrasena((string) $data['nueva'], $usuario->id);
+
+        return response()->json(['mensaje' => 'Contraseña actualizada correctamente.']);
+    }
+
+    public function updateAvatar(Request $request): JsonResponse
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+        $data = $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        if ($usuario->avatar_path) {
+            Storage::disk('public')->delete($usuario->avatar_path);
+        }
+
+        $usuario->forceFill([
+            'avatar_path' => $data['avatar']->store('avatars', 'public'),
+        ])->save();
+
+        return response()->json(['avatar_url' => $this->avatarUrl($usuario)]);
+    }
+
     /** @return array{marcacion: bool, visitas: bool} */
     private function accesos(User $usuario): array
     {
@@ -99,6 +177,12 @@ class MobileSessionController extends Controller
             'id' => $usuario->id,
             'nombre' => trim((string) ($usuario->colaborador?->nombre_completo ?: $usuario->name)),
             'accesos' => $accesos,
+            'avatar_url' => $this->avatarUrl($usuario),
         ];
+    }
+
+    private function avatarUrl(User $usuario): ?string
+    {
+        return $usuario->avatar_path ? Storage::disk('public')->url($usuario->avatar_path) : null;
     }
 }

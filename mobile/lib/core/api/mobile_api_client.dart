@@ -56,6 +56,15 @@ class MobileApiClient {
     return MobileSession.fromLogin(response.data!);
   }
 
+  Future<MobileSession> loginWithPin({required String pin, required String device}) async {
+    final response = await _dio.post<Map<String, dynamic>>('/sesion/pin', data: {'pin': pin, 'dispositivo': device});
+    return MobileSession.fromLogin(response.data!);
+  }
+
+  Future<void> configurePin({required String pin, required String device}) async {
+    await post('/sesion/pin/configurar', {'pin': pin, 'dispositivo': device});
+  }
+
   /// Rehydrates the profile and permissions from the API instead of trusting
   /// stale values persisted on the device.
   Future<MobileSession> refreshSession() async {
@@ -103,12 +112,23 @@ class MobileApiClient {
         'La fecha inicial no puede ser posterior a la fecha final.',
       );
     }
-    final response = await _dio.get<Map<String, dynamic>>(
-      '/marcaciones',
-      queryParameters: {'desde': _date(start), 'hasta': _date(end)},
-      options: _options(),
-    );
-    return response.data!;
+    final query = {'desde': _date(start), 'hasta': _date(end)};
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/marcaciones',
+        queryParameters: query,
+        options: _options(),
+      );
+      return response.data!;
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 405) rethrow;
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/marcaciones',
+        data: query,
+        options: _options(),
+      );
+      return response.data!;
+    }
   }
 
   String _date(DateTime value) =>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/mobile_api_client.dart';
 import '../../core/auth/mobile_session.dart';
+import '../../core/auth/session_store.dart';
 import '../../core/ui/app_theme.dart';
 import '../../core/ui/atmospheric_background.dart';
 
@@ -11,11 +12,17 @@ class LoginPage extends StatefulWidget {
     required this.client,
     required this.deviceId,
     required this.onLoggedIn,
+    required this.store,
+    required this.onSwitchToPassword,
+    this.quickSession,
   });
 
   final MobileApiClient client;
   final String deviceId;
   final ValueChanged<MobileSession> onLoggedIn;
+  final SessionStore store;
+  final VoidCallback onSwitchToPassword;
+  final MobileSession? quickSession;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -27,6 +34,47 @@ class _LoginPageState extends State<LoginPage> {
   final _password = TextEditingController();
   bool _loading = false;
   bool _obscurePassword = true;
+  String _quickPin = '';
+  bool _showQuickPin = false;
+  bool _quickPinError = false;
+
+  Future<void> _submitQuickPin() async {
+    final saved = await widget.store.readQuickPin();
+    if (saved == null) return;
+    if (_quickPin != saved) {
+      setState(() { _quickPin = ''; _quickPinError = true; });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN incorrecto.')));
+      Future<void>.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) setState(() => _quickPinError = false);
+      });
+      return;
+    }
+    try {
+      final session = await widget.client.loginWithPin(pin: _quickPin, device: widget.deviceId);
+      widget.onLoggedIn(session);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No se pudo iniciar sesión con este PIN. Ingresa con correo y contraseña.')));
+    }
+  }
+
+  Future<void> _pinLogin() async {
+    final stored = await widget.store.readPinSession();
+    if (stored == null || !mounted) return;
+    final pin = TextEditingController();
+    final entered = await showDialog<String>(context: context, builder: (_) => AlertDialog(
+      title: const Text('Ingresar con PIN'),
+      content: TextField(controller: pin, autofocus: true, obscureText: true,
+        keyboardType: TextInputType.number, maxLength: 6,
+        decoration: const InputDecoration(labelText: 'PIN de 6 dígitos', counterText: '')),
+      actions: [FilledButton(onPressed: () => Navigator.pop(context, pin.text), child: const Text('Continuar'))],
+    ));
+    pin.dispose();
+    if (entered == null) return;
+    final saved = await widget.store.readQuickPin();
+    if (entered != saved) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN incorrecto.'))); return; }
+    widget.client.authenticate(stored.token);
+    widget.onLoggedIn(stored);
+  }
 
   @override
   void dispose() {
@@ -56,8 +104,103 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Widget _quickAccess(BuildContext context) {
+    final theme = Theme.of(context);
+    final pageBackground = theme.scaffoldBackgroundColor;
+    final dark = pageBackground.computeLuminance() < .25;
+    final foreground = dark ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final secondary = dark ? const Color(0xFFB8C7DB) : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Scaffold(
+    backgroundColor: pageBackground,
+    body: SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(28, 42, 28, 24), child: Column(
+      children: [
+        CircleAvatar(
+          radius: 42,
+          backgroundColor: AppColors.accentBlue.withValues(alpha: .18),
+          child: Text(
+            widget.quickSession!.name.trim().split(RegExp(r'\\s+')).map((part) => part[0]).take(2).join().toUpperCase(),
+            style: TextStyle(color: AppColors.accentBlue, fontSize: 24, fontWeight: FontWeight.w700),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Ingresa tu clave',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+            letterSpacing: -.2,
+            color: foreground,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          widget.quickSession!.name,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            fontWeight: FontWeight.w400,
+            color: secondary,
+          ),
+        ),
+        const SizedBox(height: 34),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(6, (i) => Container(
+          width: 38, height: 38, margin: const EdgeInsets.symmetric(horizontal: 4),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: i < _quickPin.length ? AppColors.accentBlue.withValues(alpha: .30) : Colors.transparent,
+            border: Border.all(color: theme.colorScheme.outline, width: 1.6),
+          ),
+          child: _showQuickPin && i < _quickPin.length ? Text(_quickPin[i], style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)) : null,
+        ))),
+        const SizedBox(height: 18),
+        IconButton(
+          tooltip: _showQuickPin ? 'Ocultar PIN' : 'Mostrar PIN',
+          onPressed: () => setState(() => _showQuickPin = !_showQuickPin),
+          icon: Icon(_showQuickPin ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: secondary, size: 28),
+        ),
+        AnimatedOpacity(
+          opacity: _quickPinError ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: Text('PIN incorrecto', style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+        const SizedBox(height: 30),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: secondary),
+          onPressed: widget.onSwitchToPassword,
+          child: Text('No soy ${widget.quickSession!.name.split(' ').first}'),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: foreground),
+          onPressed: widget.onSwitchToPassword,
+          child: const Text('Olvidé mi PIN'),
+        ),
+        const SizedBox(height: 12),
+        Expanded(child: GridView.count(crossAxisCount: 3, mainAxisSpacing: 18, crossAxisSpacing: 28, childAspectRatio: 1.45,
+          physics: const NeverScrollableScrollPhysics(), children: [
+            ...List.generate(9, (i) => _pinKey(context, '${i + 1}')),
+            const SizedBox.shrink(), _pinKey(context, '0'), _pinKey(context, '⌫'),
+          ])),
+      ],
+    ))),
+    );
+  }
+
+  Widget _pinKey(BuildContext context, String value) => InkWell(
+    borderRadius: BorderRadius.circular(40),
+    onTap: () {
+      if (value == '⌫') { if (_quickPin.isNotEmpty) setState(() => _quickPin = _quickPin.substring(0, _quickPin.length - 1)); return; }
+      if (_quickPin.length >= 6) return;
+      setState(() => _quickPin += value);
+      if (_quickPin.length == 6) _submitQuickPin();
+    },
+    child: Center(child: Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: Theme.of(context).scaffoldBackgroundColor.computeLuminance() < .25 ? Colors.white : Theme.of(context).colorScheme.onSurface,
+    ))),
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => widget.quickSession != null
+      ? _quickAccess(context)
+      : Scaffold(
     backgroundColor: AppColors.background,
     body: SafeArea(
       child: AtmosphericBackground(
@@ -154,6 +297,19 @@ class _LoginPageState extends State<LoginPage> {
                       },
                     ),
                     const SizedBox(height: 28),
+                    TextButton(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Restablecer contraseña'),
+                          content: const Text('Para este procedimiento, contáctate con el área de TI.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Entendido')),
+                          ],
+                        ),
+                      ),
+                      child: const Text('¿Olvidaste tu contraseña?'),
+                    ),
                     FilledButton(
                       onPressed: _loading ? null : _submit,
                       style: FilledButton.styleFrom(
@@ -173,6 +329,8 @@ class _LoginPageState extends State<LoginPage> {
                             : const Text('Ingresar'),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    TextButton(onPressed: _loading ? null : _pinLogin, child: const Text('Ingresar con PIN')),
                   ],
                 ),
               ),

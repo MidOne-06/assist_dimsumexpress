@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 use Spatie\Permission\Traits\HasRoles;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['name', 'email', 'password', 'activo'])]
+#[Fillable(['name', 'email', 'password', 'activo', 'avatar_path', 'mobile_pin_hash', 'mobile_pin_device'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {

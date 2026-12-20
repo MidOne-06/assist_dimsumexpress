@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/mobile_api_client.dart';
 import '../../core/ui/brand_glyph.dart';
+import '../../core/ui/app_theme.dart';
 
 enum ScanMode { marcacion, visita }
 
@@ -125,11 +126,6 @@ class _QrScanPageState extends State<QrScanPage> {
                   subtitle: item['motivo'] == null
                       ? null
                       : Text(item['motivo'] as String),
-                  trailing: const BrandGlyph(
-                    BrandGlyphKind.arrow,
-                    color: Color(0xff8fb9e9),
-                    size: 20,
-                  ),
                   onTap: () => Navigator.pop(context, item['tipo'] as String),
                 ),
               ),
@@ -155,14 +151,16 @@ class _QrScanPageState extends State<QrScanPage> {
       final path = widget.mode == ScanMode.marcacion
           ? '/marcaciones'
           : '/visitas';
-      final response = await widget.client.post(path, {
-        'token': token,
+      final postResponse = await widget.client.post(path, {
+        if (widget.mode == ScanMode.marcacion)
+          'confirmacion_token': response['confirmacion_token'],
+        if (widget.mode == ScanMode.visita) 'token': token,
         'accion': action,
       });
       if (!mounted) return;
       final data = widget.mode == ScanMode.marcacion
-          ? response['marcacion'] as Map<String, dynamic>
-          : response['visita'] as Map<String, dynamic>;
+          ? postResponse['marcacion'] as Map<String, dynamic>
+          : postResponse['visita'] as Map<String, dynamic>;
       await _showConfirmation(data);
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
@@ -250,32 +248,100 @@ class _QrScanPageState extends State<QrScanPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.mode == ScanMode.marcacion
-            ? 'Escanear asistencia'
-            : 'Escanear visita',
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.black.withValues(alpha: .28),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        title: const SizedBox.shrink(),
       ),
-    ),
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        MobileScanner(controller: _controller, onDetect: _onDetect),
-        const Center(
-          child: BrandGlyph(
-            BrandGlyphKind.scan,
-            color: Colors.white70,
-            size: 220,
-            strokeWidth: .35,
-          ),
-        ),
-        if (_processing)
-          const ColoredBox(
-            color: Colors.black54,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-      ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(controller: _controller, onDetect: _onDetect),
+          const Center(child: _ScannerFrame()),
+          if (_processing)
+            const ColoredBox(
+              color: Colors.black54,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScannerFrame extends StatefulWidget {
+  const _ScannerFrame();
+
+  @override
+  State<_ScannerFrame> createState() => _ScannerFrameState();
+}
+
+class _ScannerFrameState extends State<_ScannerFrame>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _pulse,
+    builder: (_, __) => SizedBox(
+      width: 260,
+      height: 260,
+      child: CustomPaint(painter: _ScannerCornersPainter(_pulse.value)),
     ),
   );
+}
+
+class _ScannerCornersPainter extends CustomPainter {
+  const _ScannerCornersPainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.accentBlue
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final length = 38 + (progress * 8);
+    const inset = 8.0;
+    final w = size.width - inset;
+    final h = size.height - inset;
+    canvas
+      ..drawLine(
+        Offset(inset, inset + length),
+        Offset(inset, inset),
+        paint,
+      )
+      ..drawLine(
+        Offset(inset, inset),
+        Offset(inset + length, inset),
+        paint,
+      )
+      ..drawLine(Offset(w - length, inset), Offset(w, inset), paint)
+      ..drawLine(Offset(w, inset), Offset(w, inset + length), paint)
+      ..drawLine(Offset(inset, h - length), Offset(inset, h), paint)
+      ..drawLine(Offset(inset, h), Offset(inset + length, h), paint)
+      ..drawLine(Offset(w - length, h), Offset(w, h), paint)
+      ..drawLine(Offset(w, h - length), Offset(w, h), paint);
+    final scanY = inset + ((h - inset) * progress);
+    canvas.drawLine(Offset(inset + 12, scanY), Offset(w - 12, scanY), paint..color = AppColors.accentBlue.withValues(alpha: .35));
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScannerCornersPainter oldDelegate) =>
+      oldDelegate.progress != progress;
 }

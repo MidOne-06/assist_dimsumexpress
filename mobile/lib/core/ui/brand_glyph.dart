@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 /// Iconografía vectorial propia de la aplicación móvil.
 ///
@@ -18,6 +19,11 @@ enum BrandGlyphKind {
   arrow,
   check,
   share,
+  close,
+  calendar,
+  entry,
+  coffee,
+  more,
 }
 
 class BrandGlyph extends StatelessWidget {
@@ -35,17 +41,35 @@ class BrandGlyph extends StatelessWidget {
   final double strokeWidth;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    image: true,
-    child: CustomPaint(
-      size: Size.square(size),
-      painter: _BrandGlyphPainter(
-        kind: kind,
+  Widget build(BuildContext context) {
+    final icon = switch (kind) {
+      BrandGlyphKind.home => HugeIcons.strokeRoundedHome01,
+      BrandGlyphKind.day => HugeIcons.strokeRoundedClock01,
+      BrandGlyphKind.scan => HugeIcons.strokeRoundedScan,
+      BrandGlyphKind.profile => HugeIcons.strokeRoundedUser,
+      BrandGlyphKind.attendance => HugeIcons.strokeRoundedClipboardCheck,
+      BrandGlyphKind.visit => HugeIcons.strokeRoundedLocation01,
+      BrandGlyphKind.exit => HugeIcons.strokeRoundedLogout03,
+      BrandGlyphKind.refresh => HugeIcons.strokeRoundedRefresh01,
+      BrandGlyphKind.arrow => HugeIcons.strokeRoundedArrowRight01,
+      BrandGlyphKind.check => HugeIcons.strokeRoundedCheckmarkCircle02,
+      BrandGlyphKind.share => HugeIcons.strokeRoundedShare08,
+      BrandGlyphKind.close => HugeIcons.strokeRoundedCancel01,
+      BrandGlyphKind.calendar => HugeIcons.strokeRoundedCalendar03,
+      BrandGlyphKind.entry => HugeIcons.strokeRoundedLogin03,
+      BrandGlyphKind.coffee => HugeIcons.strokeRoundedCoffee01,
+      BrandGlyphKind.more => HugeIcons.strokeRoundedMoreHorizontal,
+    };
+    return Semantics(
+      image: true,
+      child: HugeIcon(
+        icon: icon,
         color: color,
+        size: size,
         strokeWidth: strokeWidth,
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _BrandGlyphPainter extends CustomPainter {
@@ -74,6 +98,11 @@ class _BrandGlyphPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     switch (kind) {
+      case BrandGlyphKind.calendar:
+      case BrandGlyphKind.entry:
+      case BrandGlyphKind.coffee:
+      case BrandGlyphKind.more:
+        break;
       case BrandGlyphKind.home:
         _home(canvas, line);
       case BrandGlyphKind.scan:
@@ -96,6 +125,8 @@ class _BrandGlyphPainter extends CustomPainter {
         _check(canvas, fill);
       case BrandGlyphKind.share:
         _share(canvas, line, fill);
+      case BrandGlyphKind.close:
+        _close(canvas, line);
     }
   }
 
@@ -242,6 +273,11 @@ class _BrandGlyphPainter extends CustomPainter {
     for (final point in points) {
       canvas.drawCircle(point, 2.15, fill);
     }
+  }
+
+  void _close(Canvas canvas, Paint line) {
+    canvas.drawLine(const Offset(6, 6), const Offset(18, 18), line);
+    canvas.drawLine(const Offset(18, 6), const Offset(6, 18), line);
   }
 
   @override
