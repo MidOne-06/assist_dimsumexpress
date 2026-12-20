@@ -145,19 +145,6 @@ class MobileApiClient {
     );
   }
 
-  Future<Uint8List?> fetchAvatar() async {
-    try {
-      final response = await _dio.get<List<int>>(
-        '/sesion/avatar',
-        options: _options(responseType: ResponseType.bytes),
-      );
-      return response.data == null ? null : Uint8List.fromList(response.data!);
-    } on DioException catch (error) {
-      if (error.response?.statusCode == 404) return null;
-      rethrow;
-    }
-  }
-
   Future<void> updatePassword({
     required String current,
     required String next,

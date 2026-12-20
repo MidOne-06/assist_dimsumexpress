@@ -638,6 +638,8 @@ class _HomePageState extends State<HomePage> {
     final current = TextEditingController();
     final next = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    var showCurrent = false;
+    var showNext = false;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -645,7 +647,7 @@ class _HomePageState extends State<HomePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, setSheetState) => Padding(
         padding: EdgeInsets.fromLTRB(
           20,
           20,
@@ -666,10 +668,10 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 18),
               TextFormField(
                 controller: current,
-                obscureText: true,
+                obscureText: !showCurrent,
                 decoration: InputDecoration(
                   labelText: 'Contraseña actual',
-                  suffixIcon: IconButton(icon: const Icon(Icons.visibility_outlined), onPressed: () {}),
+                  suffixIcon: IconButton(icon: Icon(showCurrent ? Icons.visibility_off_outlined : Icons.visibility_outlined), onPressed: () => setSheetState(() => showCurrent = !showCurrent)),
                 ),
                 validator: (v) => v == null || v.isEmpty
                     ? 'Ingresa tu contraseña actual.'
@@ -678,10 +680,10 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: next,
-                obscureText: true,
+                obscureText: !showNext,
                 decoration: InputDecoration(
                   labelText: 'Nueva contraseña',
-                  suffixIcon: IconButton(icon: const Icon(Icons.visibility_outlined), onPressed: () {}),
+                  suffixIcon: IconButton(icon: Icon(showNext ? Icons.visibility_off_outlined : Icons.visibility_outlined), onPressed: () => setSheetState(() => showNext = !showNext)),
                 ),
                 validator: (v) => v == null || v.length < 7
                     ? 'Debe tener más de 6 caracteres.'
@@ -714,7 +716,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-      ),
+      )),
     );
     current.dispose();
     next.dispose();
