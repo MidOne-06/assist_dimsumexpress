@@ -781,7 +781,7 @@ class _HomePageState extends State<HomePage> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 0),
+        const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -831,20 +831,20 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 28),
         if (widget.session.canMark || widget.session.canVisit)
           _HomeScanRow(onTap: _beginScan)
         else
           const _AccessNotice(),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
         Divider(color: AppColors.outline.withValues(alpha: .45)),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         Text(
           'Mi jornada',
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
         if (_loadingToday && _today.isEmpty)
           const Center(child: CircularProgressIndicator())
         else if (_todayError != null)
