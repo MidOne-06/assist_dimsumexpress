@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use App\Support\PoliticaContrasena;
 
 class MobileSessionController extends Controller
 {
@@ -130,7 +131,7 @@ class MobileSessionController extends Controller
         $usuario = $request->user();
         $data = $request->validate([
             'actual' => ['required', 'string'],
-            'nueva' => ['required', 'string', 'min:7', 'confirmed'],
+            'nueva' => ['required', 'string', 'confirmed', PoliticaContrasena::regla()],
         ]);
 
         if (! Hash::check((string) $data['actual'], (string) $usuario->password)) {

@@ -667,8 +667,9 @@ class _HomePageState extends State<HomePage> {
               TextFormField(
                 controller: current,
                 obscureText: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Contraseña actual',
+                  suffixIcon: IconButton(icon: const Icon(Icons.visibility_outlined), onPressed: () {}),
                 ),
                 validator: (v) => v == null || v.isEmpty
                     ? 'Ingresa tu contraseña actual.'
@@ -678,8 +679,9 @@ class _HomePageState extends State<HomePage> {
               TextFormField(
                 controller: next,
                 obscureText: true,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Nueva contraseña',
+                  suffixIcon: IconButton(icon: const Icon(Icons.visibility_outlined), onPressed: () {}),
                 ),
                 validator: (v) => v == null || v.length < 7
                     ? 'Debe tener más de 6 caracteres.'

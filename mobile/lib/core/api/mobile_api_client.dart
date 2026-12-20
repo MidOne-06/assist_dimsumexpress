@@ -137,9 +137,9 @@ class MobileApiClient {
   Future<void> uploadAvatar(XFile image) async {
     final bytes = await image.readAsBytes();
     await _dio.post<void>(
-      '/sesion/foto',
+      '/sesion/avatar',
       data: FormData.fromMap({
-        'foto': MultipartFile.fromBytes(bytes, filename: image.name),
+        'avatar': MultipartFile.fromBytes(bytes, filename: image.name),
       }),
       options: _options(),
     );
@@ -148,7 +148,7 @@ class MobileApiClient {
   Future<Uint8List?> fetchAvatar() async {
     try {
       final response = await _dio.get<List<int>>(
-        '/sesion/foto',
+        '/sesion/avatar',
         options: _options(responseType: ResponseType.bytes),
       );
       return response.data == null ? null : Uint8List.fromList(response.data!);
@@ -163,11 +163,11 @@ class MobileApiClient {
     required String next,
   }) async {
     await _dio.post<void>(
-      '/sesion/contrasena',
+      '/sesion/password',
       data: {
-        'password_actual': current,
-        'password': next,
-        'password_confirmation': next,
+        'actual': current,
+        'nueva': next,
+        'nueva_confirmation': next,
       },
       options: _options(),
     );
