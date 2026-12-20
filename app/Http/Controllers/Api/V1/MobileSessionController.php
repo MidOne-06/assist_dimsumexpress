@@ -20,11 +20,11 @@ class MobileSessionController extends Controller
         $usuario = $request->user();
         $data = $request->validate([
             'pin' => ['required', 'digits:6'],
-            'dispositivo' => ['required', 'string', 'max:80'],
+            'dispositivo' => ['nullable', 'string', 'max:80'],
         ]);
         $usuario->forceFill([
             'mobile_pin_hash' => Hash::make((string) $data['pin']),
-            'mobile_pin_device' => trim((string) $data['dispositivo']),
+            'mobile_pin_device' => null,
             'mobile_pin_failed_attempts' => 0,
             'mobile_pin_locked_until' => null,
         ])->save();
@@ -35,9 +35,9 @@ class MobileSessionController extends Controller
     {
         $data = $request->validate([
             'pin' => ['required', 'digits:6'],
-            'dispositivo' => ['required', 'string', 'max:80'],
+            'email' => ['required', 'email'],
         ]);
-        $usuario = User::query()->where('mobile_pin_device', trim((string) $data['dispositivo']))->first();
+        $usuario = User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower(trim((string) $data['email']))])->first();
         if (! $usuario || ! $usuario->mobile_pin_hash || ($usuario->mobile_pin_locked_until && now()->lessThan($usuario->mobile_pin_locked_until))) {
             throw ValidationException::withMessages(['pin' => 'PIN no disponible.']);
         }
@@ -49,7 +49,7 @@ class MobileSessionController extends Controller
         $usuario->forceFill(['mobile_pin_failed_attempts' => 0, 'mobile_pin_locked_until' => null])->save();
         $usuario->load('colaborador');
         $accesos = $this->accesos($usuario);
-        $token = $usuario->createToken('mobile:'.trim((string) $data['dispositivo']), ['mobile:access'], now()->addDays(self::TOKEN_DAYS));
+        $token = $usuario->createToken('mobile:pin', ['mobile:access'], now()->addDays(self::TOKEN_DAYS));
         return response()->json(['token' => $token->plainTextToken, 'usuario' => $this->perfil($usuario, $accesos)], 201);
     }
 
@@ -175,6 +175,7 @@ class MobileSessionController extends Controller
     {
         return [
             'id' => $usuario->id,
+            'email' => $usuario->email,
             'nombre' => trim((string) ($usuario->colaborador?->nombre_completo ?: $usuario->name)),
             'accesos' => $accesos,
             'avatar_url' => $this->avatarUrl($usuario),

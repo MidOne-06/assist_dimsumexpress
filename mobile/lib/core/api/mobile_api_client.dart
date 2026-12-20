@@ -56,8 +56,8 @@ class MobileApiClient {
     return MobileSession.fromLogin(response.data!);
   }
 
-  Future<MobileSession> loginWithPin({required String pin, required String device}) async {
-    final response = await _dio.post<Map<String, dynamic>>('/sesion/pin', data: {'pin': pin, 'dispositivo': device});
+  Future<MobileSession> loginWithPin({required String pin, required String email}) async {
+    final response = await _dio.post<Map<String, dynamic>>('/sesion/pin', data: {'pin': pin, 'email': email});
     return MobileSession.fromLogin(response.data!);
   }
 

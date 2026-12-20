@@ -50,7 +50,7 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
     try {
-      final session = await widget.client.loginWithPin(pin: _quickPin, device: widget.deviceId);
+    final session = await widget.client.loginWithPin(pin: _quickPin, email: widget.quickSession?.email ?? '');
       widget.onLoggedIn(session);
     } catch (_) {
       if (mounted) {
